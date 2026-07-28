@@ -159,7 +159,7 @@ export default function Home() {
   const [selectedProject, setSelectedProject] = useState<{ group: number; image: number } | null>(null);
 
   useEffect(() => {
-    const refresh = () => setSiteSettings(loadSettings());
+    const refresh = () => loadSettings().then(setSiteSettings);
     refresh();
     window.addEventListener("storage", refresh);
     window.addEventListener("asil-settings-updated", refresh);
@@ -267,10 +267,9 @@ Not: ${data.get("note") || "—"}`;
         <nav className={menuOpen ? "open" : ""} aria-label="Ana menü">
           {[
             ["Hakkımızda", "#hakkimizda"],
-            ["Hizmetler", "#hizmetler"],
-            ["Projeler", "#projeler"],
             ["Süreç", "#surec"],
             ["İletişim", "#iletisim"],
+            ["Referanslar", "#referanslar"],
           ].map(([label, href]) => (
             <a key={href} href={href} onClick={() => setMenuOpen(false)}>{label}</a>
           ))}
@@ -289,7 +288,7 @@ Not: ${data.get("note") || "—"}`;
           </p>
           <div className="hero-actions">
             <a className="button gold" href="#teklif">Ücretsiz Keşif Talebi <b>↗</b></a>
-            <a className="text-link" href="#hizmetler">Hizmetlerimizi İnceleyin <span>↓</span></a>
+            <a className="text-link" href="#referanslar">Referansları İnceleyin <span>↓</span></a>
           </div>
         </div>
         <div className="hero-note"><b>Estetik</b><span />Dayanıklılık<span />Güven</div>
@@ -310,57 +309,6 @@ Not: ${data.get("note") || "—"}`;
             <div><strong>02</strong><span><b>Titiz İşçilik</b>Detaylarda tam hassasiyet</span><i>↗</i></div>
             <div><strong>03</strong><span><b>Zamanında Teslim</b>Planlı ve şeffaf süreç</span><i>↗</i></div>
           </div>
-        </div>
-      </section>
-
-      <section className="services section reveal" id="hizmetler" hidden={!siteSettings.sections.services}>
-        <div className="section-head">
-          <div>
-            <p className="section-kicker">UZMANLIK ALANLARIMIZ</p>
-            <h2>Cepheniz için<br /><em>doğru sistem.</em></h2>
-          </div>
-          <p>İhtiyacınıza ve mimari projenize uygun, uzun ömürlü sistem çözümleri sunuyoruz.</p>
-        </div>
-        <div className="service-list">
-          {services.map((service) => (
-            <article key={service.no}>
-              <span>{service.no}</span>
-              <h3>{service.title}</h3>
-              <p>{service.text}</p>
-              <a href="#teklif" aria-label={`${service.title} için teklif al`}>↗</a>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className="projects section reveal" id="projeler" hidden={!siteSettings.sections.projects}>
-        <div className="projects-video-shade" aria-hidden="true" />
-        <div className="projects-title">
-          <div>
-            <p className="section-kicker">SAHADAN GERÇEK KARELER</p>
-            <h2>İşimiz,<br /><em>en güçlü referansımız.</em></h2>
-          </div>
-          <p>Planlamadan son montaja kadar her aşamada aynı hassasiyetle çalışıyor, yapıları estetik ve dayanıklı cephelerle buluşturuyoruz.</p>
-        </div>
-        <div className="project-grid grouped-projects">
-          {projectGroups.map((group, groupIndex) => (
-            <figure className="project-main project-group" key={group.title}>
-              <button
-                className="project-open"
-                onClick={() => setSelectedProject({ group: groupIndex, image: 0 })}
-                aria-label={`${group.title} projesinin ${group.images.length} fotoğrafını görüntüle`}
-              >
-                <img src={group.images[group.images.length - 1][0]} alt={group.images[group.images.length - 1][1]} />
-                <span className="project-number">PROJE / 0{groupIndex + 1}</span>
-                <span className="project-count">{group.images.length} Fotoğraf</span>
-                <span className="project-view" aria-hidden="true">Galeriyi Aç <b>↗</b></span>
-              </button>
-              <figcaption>
-                <span><small>ASİL ALÜMİNYUM</small><b>{group.title}</b>{group.subtitle}</span>
-                <i>İncele <b>↗</b></i>
-              </figcaption>
-            </figure>
-          ))}
         </div>
       </section>
 
@@ -423,6 +371,37 @@ Not: ${data.get("note") || "—"}`;
         </form>
       </section>
 
+      <section className="projects section reveal" id="referanslar" hidden={!siteSettings.sections.projects}>
+        <div className="projects-video-shade" aria-hidden="true" />
+        <div className="projects-title">
+          <div>
+            <p className="section-kicker">SAHADAN GERÇEK KARELER</p>
+            <h2>İşimiz,<br /><em>en güçlü referansımız.</em></h2>
+          </div>
+          <p>Planlamadan son montaja kadar her aşamada aynı hassasiyetle çalışıyor, yapıları estetik ve dayanıklı cephelerle buluşturuyoruz.</p>
+        </div>
+        <div className="project-grid grouped-projects">
+          {projectGroups.map((group, groupIndex) => (
+            <figure className="project-main project-group" key={group.title}>
+              <button
+                className="project-open"
+                onClick={() => setSelectedProject({ group: groupIndex, image: 0 })}
+                aria-label={`${group.title} referansının ${group.images.length} fotoğrafını görüntüle`}
+              >
+                <img src={group.images[group.images.length - 1][0]} alt={group.images[group.images.length - 1][1]} />
+                <span className="project-number">REFERANS / 0{groupIndex + 1}</span>
+                <span className="project-count">{group.images.length} Fotoğraf</span>
+                <span className="project-view" aria-hidden="true">Galeriyi Aç <b>↗</b></span>
+              </button>
+              <figcaption>
+                <span><small>ASİL ALÜMİNYUM</small><b>{group.title}</b>{group.subtitle}</span>
+                <i>İncele <b>↗</b></i>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
       {selectedProject !== null && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label="Proje fotoğraf galerisi" onClick={() => setSelectedProject(null)}>
           <button className="lightbox-close" onClick={() => setSelectedProject(null)} aria-label="Galeriyi kapat">×</button>
@@ -467,10 +446,9 @@ Not: ${data.get("note") || "—"}`;
         <p>Mimari estetik. Mühendislik gücü. Asil işçilik.</p>
         <div className="footer-links">
           <a href="#hakkimizda">Hakkımızda</a>
-          <a href="#hizmetler">Hizmetler</a>
-          <a href="#projeler">Projeler</a>
           <a href="#surec">Süreç</a>
           <a href="#teklif">Teklif Al</a>
+          <a href="#referanslar">Referanslar</a>
         </div>
         <small>© {new Date().getFullYear()} ASİL Alüminyum. Tüm hakları saklıdır.</small>
       </footer>

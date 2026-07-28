@@ -9,10 +9,11 @@ import {
 } from "../../lib/site-settings";
 import "./admin.css";
 import {
-  fileToDataUrl,
+  deleteProjectImage,
   loadProjectGroups,
   ProjectGroup,
   saveProjectGroups,
+  uploadProjectImage,
 } from "../../lib/project-storage";
 
 const defaultAdminProjects: ProjectGroup[] = [
@@ -39,17 +40,14 @@ export default function AdminPage() {
   const [projectSaved, setProjectSaved] = useState(false);
 
   useEffect(() => {
-    setSettings(loadSettings());
+    loadSettings().then(setSettings);
     loadProjectGroups(defaultAdminProjects).then(setProjects);
   }, []);
 
   async function uploadImages(groupIndex: number, files: FileList | null) {
     if (!files?.length) return;
     const additions = await Promise.all(
-      Array.from(files).map(async (file) => [
-        await fileToDataUrl(file),
-        file.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
-      ] as [string, string])
+      Array.from(files).map((file) => uploadProjectImage(file, projects[groupIndex].id))
     );
     const next = projects.map((group, index) =>
       index === groupIndex ? { ...group, images: [...group.images, ...additions] } : group
@@ -62,6 +60,7 @@ export default function AdminPage() {
 
   async function removeImage(groupIndex: number, imageIndex: number) {
     if (!window.confirm("Bu fotoğraf galeriden kaldırılsın mı?")) return;
+    const removedSrc = projects[groupIndex]?.images[imageIndex]?.[0];
     const next = projects
       .map((group, index) => index === groupIndex
         ? { ...group, images: group.images.filter((_, i) => i !== imageIndex) }
@@ -69,6 +68,7 @@ export default function AdminPage() {
       .filter((group) => group.images.length > 0);
     setProjects(next);
     await saveProjectGroups(next);
+    if (removedSrc) await deleteProjectImage(removedSrc);
   }
 
   async function addProject() {
@@ -83,17 +83,17 @@ export default function AdminPage() {
     setProjects(next);
   }
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    saveSettings(settings);
+    await saveSettings(settings);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 2400);
   }
 
-  function reset() {
+  async function reset() {
     if (!window.confirm("Tüm içerik ayarları varsayılana dönsün mü?")) return;
     setSettings(defaultSettings);
-    saveSettings(defaultSettings);
+    await saveSettings(defaultSettings);
   }
 
   return (

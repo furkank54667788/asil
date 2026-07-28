@@ -6,50 +6,38 @@ export type ProjectGroup = {
   images: ProjectImage[];
 };
 
-const DB_NAME = "asil-admin-db";
-const STORE_NAME = "content";
-const PROJECTS_KEY = "project-groups";
-
-function database(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => {
-      if (!request.result.objectStoreNames.contains(STORE_NAME)) {
-        request.result.createObjectStore(STORE_NAME);
-      }
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
 export async function loadProjectGroups(fallback: ProjectGroup[]): Promise<ProjectGroup[]> {
-  if (typeof window === "undefined") return fallback;
-  const db = await database();
-  return new Promise((resolve) => {
-    const request = db.transaction(STORE_NAME).objectStore(STORE_NAME).get(PROJECTS_KEY);
-    request.onsuccess = () => resolve(request.result || fallback);
-    request.onerror = () => resolve(fallback);
-  });
+  try {
+    const response = await fetch("/api/projects", { cache: "no-store" });
+    if (!response.ok) throw new Error("Projeler alınamadı.");
+    const { projects } = await response.json();
+    return Array.isArray(projects) ? projects : fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 export async function saveProjectGroups(groups: ProjectGroup[]) {
-  const db = await database();
-  await new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction(STORE_NAME, "readwrite");
-    transaction.objectStore(STORE_NAME).put(groups, PROJECTS_KEY);
-    transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
+  const response = await fetch("/api/projects", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ projects: groups }),
   });
+  if (!response.ok) throw new Error("Projeler kaydedilemedi.");
   window.dispatchEvent(new CustomEvent("asil-projects-updated"));
 }
 
-export function fileToDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
+export async function uploadProjectImage(file: File, projectId: string): Promise<ProjectImage> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("projectId", projectId);
+  const response = await fetch("/api/uploads", { method: "POST", body: form });
+  if (!response.ok) throw new Error("Fotoğraf yüklenemedi.");
+  const { image } = await response.json();
+  return image as ProjectImage;
 }
 
+export async function deleteProjectImage(src: string) {
+  if (!src.startsWith("/api/media?key=")) return;
+  await fetch(src, { method: "DELETE" });
+}

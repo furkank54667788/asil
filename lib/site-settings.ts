@@ -14,8 +14,6 @@ export type SiteSettings = {
   };
 };
 
-export const SETTINGS_KEY = "asil-site-settings-v1";
-
 export const defaultSettings: SiteSettings = {
   heroTitle: "Yapınıza güç,\nşehrinize karakter.",
   heroLead:
@@ -34,10 +32,12 @@ export const defaultSettings: SiteSettings = {
   },
 };
 
-export function loadSettings(): SiteSettings {
-  if (typeof window === "undefined") return defaultSettings;
+export async function loadSettings(): Promise<SiteSettings> {
   try {
-    const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+    const response = await fetch("/api/settings", { cache: "no-store" });
+    if (!response.ok) throw new Error("Ayarlar alınamadı.");
+    const { settings: stored } = await response.json();
+    if (!stored) return defaultSettings;
     return {
       ...defaultSettings,
       ...stored,
@@ -48,8 +48,12 @@ export function loadSettings(): SiteSettings {
   }
 }
 
-export function saveSettings(settings: SiteSettings) {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+export async function saveSettings(settings: SiteSettings) {
+  const response = await fetch("/api/settings", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+  if (!response.ok) throw new Error("Ayarlar kaydedilemedi.");
   window.dispatchEvent(new CustomEvent("asil-settings-updated"));
 }
-

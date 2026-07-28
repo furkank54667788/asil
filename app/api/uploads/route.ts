@@ -1,8 +1,10 @@
 import { getMediaBucket } from "../../../db";
+import { isAdminRequest, unauthorized } from "../../../lib/admin-auth";
 
 const MAX_FILE_SIZE = 12 * 1024 * 1024;
 
 export async function POST(request: Request) {
+  if (!(await isAdminRequest(request))) return unauthorized();
   try {
     const form = await request.formData();
     const file = form.get("file");

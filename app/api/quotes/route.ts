@@ -1,4 +1,5 @@
 import { ensureDatabase, getD1 } from "../../../db";
+import { isAdminRequest, unauthorized } from "../../../lib/admin-auth";
 
 const statuses = new Set(["new", "read", "contacted", "closed"]);
 
@@ -6,7 +7,8 @@ function clean(value: unknown, max = 500) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!(await isAdminRequest(request))) return unauthorized();
   await ensureDatabase();
   const result = await getD1()
     .prepare("SELECT id, name, phone, email, project_type AS projectType, location, note, status, created_at AS createdAt, updated_at AS updatedAt FROM quote_requests ORDER BY created_at DESC")
@@ -39,6 +41,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!(await isAdminRequest(request))) return unauthorized();
   await ensureDatabase();
   const body = await request.json().catch(() => ({}));
   const id = clean(body.id, 80);
@@ -54,6 +57,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!(await isAdminRequest(request))) return unauthorized();
   await ensureDatabase();
   const id = new URL(request.url).searchParams.get("id")?.trim();
   if (!id) return Response.json({ error: "Talep kimliği gerekli." }, { status: 400 });

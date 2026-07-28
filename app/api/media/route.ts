@@ -1,4 +1,5 @@
 import { getMediaBucket } from "../../../db";
+import { isAdminRequest, unauthorized } from "../../../lib/admin-auth";
 
 export async function GET(request: Request) {
   try {
@@ -17,6 +18,7 @@ export async function GET(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!(await isAdminRequest(request))) return unauthorized();
   try {
     const key = new URL(request.url).searchParams.get("key");
     if (!key) return Response.json({ ok: true });

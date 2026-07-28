@@ -1,4 +1,5 @@
 import { ensureDatabase, getD1 } from "../../../db";
+import { isAdminRequest, unauthorized } from "../../../lib/admin-auth";
 
 export async function GET() {
   try {
@@ -14,6 +15,7 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  if (!(await isAdminRequest(request))) return unauthorized();
   try {
     const settings = await request.json();
     if (!settings || typeof settings !== "object") {

@@ -41,3 +41,30 @@
   .admin-sidebar nav button:after{display:none}
   .quotes-toolbar{align-items:flex-start;flex-direction:column}.inbox-layout{grid-template-columns:1fr;min-height:0}.inbox-list{max-height:340px;border-right:0;border-bottom:1px solid #e4e6e8}.message-detail{min-height:520px}.message-body{grid-template-columns:1fr}.message-note{grid-column:auto}
 }
+
+/* Güvenli yönetici girişi */
+.admin-login-shell{--gold:#d5a441;min-height:100vh;padding:clamp(20px,5vw,72px);box-sizing:border-box;display:grid;place-items:center;background:radial-gradient(circle at 12% 15%,#253342 0,transparent 28%),radial-gradient(circle at 88% 85%,#49381d 0,transparent 26%),#0c0f12;color:#fff;font-family:Arial,sans-serif;overflow:hidden;position:relative}
+.admin-login-shell:before{content:"";position:absolute;inset:-35%;background:repeating-linear-gradient(115deg,transparent 0 80px,#ffffff05 81px 82px);animation:adminMetalMove 18s linear infinite;pointer-events:none}
+.admin-login-card{position:relative;z-index:1;width:min(1040px,100%);min-height:610px;display:grid;grid-template-columns:1.02fr .98fr;background:#f5f6f6;color:#151719;border:1px solid #ffffff1f;box-shadow:0 35px 100px #0009}
+.admin-login-visual{position:relative;padding:clamp(38px,6vw,80px);display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(180deg,#07132155,#090b0eee),url("/facade-08.jpeg") center/cover;color:#fff;overflow:hidden}
+.admin-login-visual:after{content:"";position:absolute;inset:0;background:linear-gradient(125deg,transparent 0 62%,#d5a44122 62.2% 63%,transparent 63.2%);pointer-events:none}
+.admin-login-visual img{position:absolute;left:clamp(32px,5vw,68px);top:clamp(30px,5vw,62px);width:135px;height:110px;object-fit:contain;filter:drop-shadow(0 12px 20px #0008)}
+.admin-login-visual p{margin:0 0 10px;color:var(--gold);font-size:10px;font-weight:800;letter-spacing:.28em}
+.admin-login-visual h1{margin:0 0 18px;font:500 clamp(40px,5vw,68px)/.95 Georgia,serif;letter-spacing:-.04em}
+.admin-login-visual span{max-width:390px;color:#c7cacd;font-size:13px;line-height:1.7}
+.admin-login-form{padding:clamp(38px,6vw,78px);display:flex;flex-direction:column;justify-content:center;gap:22px}
+.admin-login-form small{color:#b18431;font-size:9px;font-weight:800;letter-spacing:.24em}
+.admin-login-form h2{margin:12px 0 8px;font:500 clamp(30px,4vw,46px)/1 Georgia,serif}
+.admin-login-form>div>p{margin:0;color:#858b90;font-size:12px;line-height:1.55}
+.admin-login-form label{color:#464b50;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.admin-login-form input{box-sizing:border-box;width:100%;height:52px;margin-top:9px;padding:0 15px;border:1px solid #d7dbde;background:#fff;color:#151719;font-size:15px;outline:none;transition:.25s}
+.admin-login-form input:focus{border-color:var(--gold);box-shadow:0 0 0 4px #d5a4411c}
+.admin-login-form button{height:54px;padding:0 18px;border:0;background:#151719;color:#fff;display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:800;cursor:pointer;transition:.25s}
+.admin-login-form button:hover{background:#d5a441;color:#111;transform:translateY(-2px);box-shadow:0 12px 25px #a5772433}.admin-login-form button:disabled{opacity:.6;cursor:wait;transform:none}
+.admin-login-form>a{width:max-content;color:#777d81;font-size:11px;text-decoration:none;border-bottom:1px solid #cdd0d2;padding-bottom:3px}
+.admin-login-error{margin:-8px 0 0;padding:11px 13px;background:#a72d2d12;border-left:3px solid #a72d2d;color:#9a2020;font-size:11px}
+.admin-auth-loader{position:relative;z-index:1;width:42px;height:42px;border:2px solid #ffffff24;border-top-color:#d5a441;border-radius:50%;animation:adminSpin .75s linear infinite}
+.admin-logout{margin-top:8px;padding:13px;border:1px solid #ffffff14;background:transparent;color:#8f9498;font-size:11px;cursor:pointer;transition:.2s}.admin-logout:hover{border-color:#d5a441;color:#d5a441}
+@keyframes adminSpin{to{transform:rotate(360deg)}}@keyframes adminMetalMove{to{transform:translate3d(180px,80px,0)}}
+@media(max-width:760px){.admin-login-shell{padding:14px}.admin-login-card{grid-template-columns:1fr;min-height:0}.admin-login-visual{min-height:220px;padding:32px}.admin-login-visual img{width:90px;height:75px;left:25px;top:20px}.admin-login-visual h1{font-size:38px}.admin-login-form{padding:34px 26px}.admin-logout{margin:0}}
+@media(prefers-reduced-motion:reduce){.admin-login-shell:before,.admin-auth-loader{animation:none}}

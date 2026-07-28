@@ -1,4 +1,5 @@
 import { ensureDatabase, getD1 } from "../../../db";
+import { isAdminRequest, unauthorized } from "../../../lib/admin-auth";
 
 type IncomingProject = {
   id: string;
@@ -33,6 +34,7 @@ export async function GET() {
 }
 
 export async function PUT(request: Request) {
+  if (!(await isAdminRequest(request))) return unauthorized();
   try {
     const body = (await request.json()) as { projects?: IncomingProject[] };
     if (!Array.isArray(body.projects)) {

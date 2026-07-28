@@ -54,6 +54,9 @@ const quoteStatusLabels: Record<QuoteStatus, string> = {
 };
 
 export default function AdminPage() {
+  const [authStatus, setAuthStatus] = useState<"checking" | "authenticated" | "anonymous">("checking");
+  const [loginError, setLoginError] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
   const [activeView, setActiveView] = useState<"overview" | "quotes" | "content" | "sections" | "gallery" | "contact">("overview");
   const [settings, setSettings] = useState<SiteSettings>(defaultSettings);
   const [saved, setSaved] = useState(false);
@@ -65,13 +68,21 @@ export default function AdminPage() {
   const [quotesLoading, setQuotesLoading] = useState(true);
 
   useEffect(() => {
+    fetch("/api/admin-auth", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data) => setAuthStatus(data.authenticated ? "authenticated" : "anonymous"))
+      .catch(() => setAuthStatus("anonymous"));
+  }, []);
+
+  useEffect(() => {
+    if (authStatus !== "authenticated") return;
     loadSettings().then(setSettings);
     loadProjectGroups(defaultAdminProjects).then(setProjects);
-    fetch("/api/quotes")
+    fetch("/api/quotes", { cache: "no-store" })
       .then((response) => response.json())
       .then((data) => setQuotes(data.requests ?? []))
       .finally(() => setQuotesLoading(false));
-  }, []);
+  }, [authStatus]);
 
   const unreadQuotes = quotes.filter((quote) => quote.status === "new").length;
   const filteredQuotes = quoteFilter === "all" ? quotes : quotes.filter((quote) => quote.status === quoteFilter);
@@ -152,6 +163,89 @@ export default function AdminPage() {
     await saveSettings(defaultSettings);
   }
 
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoginLoading(true);
+    setLoginError("");
+    const form = new FormData(event.currentTarget);
+    const response = await fetch("/api/admin-auth", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        username: form.get("username"),
+        password: form.get("password"),
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    setLoginLoading(false);
+    if (!response.ok) {
+      setLoginError(data.error || "Giriş yapılamadı.");
+      return;
+    }
+    setAuthStatus("authenticated");
+  }
+
+  async function logout() {
+    await fetch("/api/admin-auth", { method: "DELETE" });
+    setQuotes([]);
+    setAuthStatus("anonymous");
+  }
+
+  if (authStatus === "checking") {
+    return (
+      <main className="admin-login-shell">
+        <div className="admin-auth-loader" aria-label="Yönetim paneli kontrol ediliyor" />
+      </main>
+    );
+  }
+
+  if (authStatus === "anonymous") {
+    return (
+      <main className="admin-login-shell">
+        <section className="admin-login-card">
+          <div className="admin-login-visual">
+            <img src="/asil-logo.png" alt="ASİL Alüminyum" />
+            <p>YÖNETİM MERKEZİ</p>
+            <h1>ASİL Admin</h1>
+            <span>Site içeriği, referanslar ve teklif talepleri için güvenli yönetim alanı.</span>
+          </div>
+          <form className="admin-login-form" onSubmit={login}>
+            <div>
+              <small>YETKİLİ GİRİŞİ</small>
+              <h2>Tekrar hoş geldiniz.</h2>
+              <p>Yönetim paneline devam etmek için bilgilerinizi girin.</p>
+            </div>
+            <label>
+              Kullanıcı adı
+              <input
+                name="username"
+                type="text"
+                autoComplete="username"
+                autoFocus
+                required
+              />
+            </label>
+            <label>
+              Şifre
+              <input
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+              />
+            </label>
+            {loginError && <p className="admin-login-error" role="alert">{loginError}</p>}
+            <button type="submit" disabled={loginLoading}>
+              {loginLoading ? "Kontrol ediliyor..." : "Panele Giriş Yap"}
+              <span>→</span>
+            </button>
+            <a href="/">← Siteye dön</a>
+          </form>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="admin-shell">
       <aside className="admin-sidebar">
@@ -177,6 +271,7 @@ export default function AdminPage() {
           <p>Değişiklikleri kaydettikten sonra “Siteyi Görüntüle” ile sonucu kontrol edebilirsin.</p>
         </div>
         <a className="back-site" href="/" target="_blank">Siteyi Görüntüle ↗</a>
+        <button className="admin-logout" type="button" onClick={logout}>Güvenli Çıkış</button>
       </aside>
 
       <section className="admin-content">

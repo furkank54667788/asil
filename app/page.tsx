@@ -154,7 +154,7 @@ function AnimatedNumber({ value, suffix = "" }: { value: number; suffix?: string
 export default function Home() {
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(defaultSettings);
   const [projectGroups, setProjectGroups] = useState<ProjectGroup[]>(defaultProjectGroups);
-  const [copied, setCopied] = useState(false);
+  const [requestState, setRequestState] = useState<"idle" | "sending" | "success" | "error">("idle");
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedProject, setSelectedProject] = useState<{ group: number; image: number } | null>(null);
 
@@ -234,15 +234,29 @@ export default function Home() {
 
   async function createRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const text = `ASİL Alüminyum teklif talebi
-Ad Soyad: ${data.get("name")}
-Telefon: ${data.get("phone")}
-Proje Türü: ${data.get("project")}
-Not: ${data.get("note") || "—"}`;
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 3500);
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    setRequestState("sending");
+    const response = await fetch("/api/quotes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: data.get("name"),
+        phone: data.get("phone"),
+        email: data.get("email"),
+        projectType: data.get("project"),
+        location: data.get("location"),
+        note: data.get("note"),
+      }),
+    }).catch(() => null);
+
+    if (!response?.ok) {
+      setRequestState("error");
+      return;
+    }
+    form.reset();
+    setRequestState("success");
+    window.setTimeout(() => setRequestState("idle"), 6000);
   }
 
   return (
@@ -353,21 +367,31 @@ Not: ${data.get("note") || "—"}`;
         <div className="quote-copy">
           <p className="section-kicker">PROJENİZİ KONUŞALIM</p>
           <h2>Güçlü bir cephe,<br /><em>doğru bir başlangıçla</em><br />kurulur.</h2>
-          <p>Projenizi kısaca anlatın. Talep özetinizi oluşturup tek dokunuşla paylaşmaya hazır hâle getirelim.</p>
+          <p>Projenizi kısaca anlatın. Ekibimiz talebinizi inceleyip sizinle en kısa sürede iletişime geçsin.</p>
         </div>
         <form onSubmit={createRequest}>
           <label>Ad Soyad<input name="name" required placeholder="Adınız ve soyadınız" /></label>
           <label>Telefon<input name="phone" required inputMode="tel" placeholder="05xx xxx xx xx" /></label>
+          <label>E-posta<input name="email" type="email" placeholder="ornek@firma.com" /></label>
           <label>Proje Türü
-            <select name="project" defaultValue="">
+            <select name="project" defaultValue="" required>
               <option value="" disabled>Hizmet seçin</option>
               {services.map((s) => <option key={s.no}>{s.title}</option>)}
               <option>Diğer</option>
             </select>
           </label>
+          <label>Proje Konumu<input name="location" placeholder="İl / İlçe" /></label>
           <label>Proje Notu<textarea name="note" placeholder="Yapı türü, yaklaşık alan veya beklentiniz..." /></label>
-          <button className="button gold" type="submit">{copied ? "Talep Özeti Kopyalandı ✓" : "Talep Özeti Oluştur"}<b>↗</b></button>
-          <small>{copied ? "Şimdi bu özeti WhatsApp veya e-posta üzerinden bize gönderebilirsiniz." : "Bilgileriniz yalnızca cihazınızda bir talep özeti oluşturmak için kullanılır."}</small>
+          <button className="button gold" type="submit" disabled={requestState === "sending"}>
+            {requestState === "sending" ? "Talebiniz Gönderiliyor..." : requestState === "success" ? "Talebiniz Alındı ✓" : "Teklif Talebi Gönder"}<b>↗</b>
+          </button>
+          <small className={requestState === "error" ? "quote-error" : ""}>
+            {requestState === "success"
+              ? "Teşekkürler. Talebiniz yönetim panelimize ulaştı; ekibimiz sizinle iletişime geçecek."
+              : requestState === "error"
+                ? "Talep gönderilemedi. Lütfen bağlantınızı kontrol edip tekrar deneyin."
+                : "Bilgileriniz yalnızca teklif talebinizi değerlendirmek ve size ulaşmak için kullanılır."}
+          </small>
         </form>
       </section>
 

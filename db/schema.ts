@@ -26,3 +26,16 @@ export const projectImages = sqliteTable("project_images", {
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: text("created_at").notNull(),
 });
+
+export const quoteRequests = sqliteTable("quote_requests", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email"),
+  projectType: text("project_type").notNull(),
+  location: text("location"),
+  note: text("note"),
+  status: text("status").notNull().default("new"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});

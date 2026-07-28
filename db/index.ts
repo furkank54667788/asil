@@ -26,6 +26,9 @@ export function ensureDatabase() {
       d1.prepare("CREATE TABLE IF NOT EXISTS project_groups (id TEXT PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"),
       d1.prepare("CREATE TABLE IF NOT EXISTS project_images (id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES project_groups(id) ON DELETE CASCADE, src TEXT NOT NULL, alt TEXT NOT NULL, object_key TEXT, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)"),
       d1.prepare("CREATE INDEX IF NOT EXISTS project_images_project_id_idx ON project_images(project_id)"),
+      d1.prepare("CREATE TABLE IF NOT EXISTS quote_requests (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT, project_type TEXT NOT NULL, location TEXT, note TEXT, status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL, updated_at TEXT NOT NULL)"),
+      d1.prepare("CREATE INDEX IF NOT EXISTS quote_requests_created_at_idx ON quote_requests(created_at DESC)"),
+      d1.prepare("CREATE INDEX IF NOT EXISTS quote_requests_status_idx ON quote_requests(status)"),
     ]).then(() => undefined).catch((error) => {
       schemaReady = null;
       throw error;

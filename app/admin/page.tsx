@@ -32,17 +32,73 @@ const sectionLabels: Record<keyof SiteSettings["sections"], string> = {
   stats: "Rakamlar",
 };
 
+type QuoteStatus = "new" | "read" | "contacted" | "closed";
+type QuoteRequest = {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string | null;
+  projectType: string;
+  location?: string | null;
+  note?: string | null;
+  status: QuoteStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const quoteStatusLabels: Record<QuoteStatus, string> = {
+  new: "Yeni",
+  read: "Okundu",
+  contacted: "İletişime Geçildi",
+  closed: "Tamamlandı",
+};
+
 export default function AdminPage() {
-  const [activeView, setActiveView] = useState<"overview" | "content" | "sections" | "gallery" | "contact">("overview");
+  const [activeView, setActiveView] = useState<"overview" | "quotes" | "content" | "sections" | "gallery" | "contact">("overview");
   const [settings, setSettings] = useState<SiteSettings>(defaultSettings);
   const [saved, setSaved] = useState(false);
   const [projects, setProjects] = useState<ProjectGroup[]>(defaultAdminProjects);
   const [projectSaved, setProjectSaved] = useState(false);
+  const [quotes, setQuotes] = useState<QuoteRequest[]>([]);
+  const [quoteFilter, setQuoteFilter] = useState<"all" | QuoteStatus>("all");
+  const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
+  const [quotesLoading, setQuotesLoading] = useState(true);
 
   useEffect(() => {
     loadSettings().then(setSettings);
     loadProjectGroups(defaultAdminProjects).then(setProjects);
+    fetch("/api/quotes")
+      .then((response) => response.json())
+      .then((data) => setQuotes(data.requests ?? []))
+      .finally(() => setQuotesLoading(false));
   }, []);
+
+  const unreadQuotes = quotes.filter((quote) => quote.status === "new").length;
+  const filteredQuotes = quoteFilter === "all" ? quotes : quotes.filter((quote) => quote.status === quoteFilter);
+  const selectedQuote = quotes.find((quote) => quote.id === selectedQuoteId) ?? filteredQuotes[0] ?? null;
+
+  async function setQuoteStatus(id: string, status: QuoteStatus) {
+    const response = await fetch("/api/quotes", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, status }),
+    });
+    if (response.ok) setQuotes((current) => current.map((quote) => quote.id === id ? { ...quote, status } : quote));
+  }
+
+  async function openQuote(quote: QuoteRequest) {
+    setSelectedQuoteId(quote.id);
+    if (quote.status === "new") await setQuoteStatus(quote.id, "read");
+  }
+
+  async function removeQuote(id: string) {
+    if (!window.confirm("Bu teklif talebi kalıcı olarak silinsin mi?")) return;
+    const response = await fetch(`/api/quotes?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (response.ok) {
+      setQuotes((current) => current.filter((quote) => quote.id !== id));
+      setSelectedQuoteId(null);
+    }
+  }
 
   async function uploadImages(groupIndex: number, files: FileList | null) {
     if (!files?.length) return;
@@ -108,6 +164,9 @@ export default function AdminPage() {
         </div>
         <nav>
           <button type="button" className={activeView === "overview" ? "active" : ""} onClick={() => setActiveView("overview")}>Genel Bakış</button>
+          <button type="button" className={activeView === "quotes" ? "active" : ""} onClick={() => setActiveView("quotes")}>
+            Teklif Talepleri {unreadQuotes > 0 && <span className="nav-count">{unreadQuotes}</span>}
+          </button>
           <button type="button" className={activeView === "content" ? "active" : ""} onClick={() => setActiveView("content")}>Site İçeriği</button>
           <button type="button" className={activeView === "sections" ? "active" : ""} onClick={() => setActiveView("sections")}>Bölüm Yönetimi</button>
           <button type="button" className={activeView === "gallery" ? "active" : ""} onClick={() => setActiveView("gallery")}>Proje Galerisi</button>
@@ -126,6 +185,7 @@ export default function AdminPage() {
             <p>İçerik ve görünürlük kontrolü</p>
             <h1>{{
               overview: "Genel Bakış",
+              quotes: "Teklif Talepleri",
               content: "Site İçeriği",
               sections: "Bölüm Yönetimi",
               gallery: "Proje Galerisi",
@@ -152,11 +212,82 @@ export default function AdminPage() {
               <strong>{Object.values(settings.sections).filter(Boolean).length}</strong>
               <span>Ana sayfada görünür</span>
             </article>
+            <article className={unreadQuotes ? "overview-messages has-new" : "overview-messages"}>
+              <small>YENİ TEKLİF</small>
+              <strong>{unreadQuotes}</strong>
+              <button type="button" onClick={() => setActiveView("quotes")}>Mesaj Kutusunu Aç →</button>
+            </article>
             <article className="overview-accent">
               <small>HIZLI ERİŞİM</small>
               <b>Siteyi canlı görünümde kontrol et</b>
               <a href="/" target="_blank">Önizlemeyi Aç ↗</a>
             </article>
+          </section>
+
+          <section className={`quotes-admin admin-view ${activeView === "quotes" ? "is-active" : ""}`}>
+            <div className="quotes-toolbar">
+              <div>
+                <p>GELEN KUTUSU</p>
+                <h2>{quotes.length} teklif talebi</h2>
+              </div>
+              <div className="quote-filters">
+                {([
+                  ["all", "Tümü"],
+                  ["new", "Yeni"],
+                  ["read", "Okundu"],
+                  ["contacted", "İletişimde"],
+                  ["closed", "Tamamlandı"],
+                ] as const).map(([value, label]) => (
+                  <button type="button" className={quoteFilter === value ? "active" : ""} key={value} onClick={() => setQuoteFilter(value)}>{label}</button>
+                ))}
+              </div>
+            </div>
+            {quotesLoading ? (
+              <div className="quotes-empty">Teklif talepleri yükleniyor...</div>
+            ) : filteredQuotes.length === 0 ? (
+              <div className="quotes-empty">Bu bölümde henüz teklif talebi bulunmuyor.</div>
+            ) : (
+              <div className="inbox-layout">
+                <div className="inbox-list">
+                  {filteredQuotes.map((quote) => (
+                    <button
+                      type="button"
+                      key={quote.id}
+                      className={`${selectedQuote?.id === quote.id ? "selected " : ""}${quote.status === "new" ? "unread" : ""}`}
+                      onClick={() => openQuote(quote)}
+                    >
+                      <i />
+                      <span><b>{quote.name}</b><small>{quote.projectType}</small></span>
+                      <time>{new Date(quote.createdAt).toLocaleDateString("tr-TR", { day: "2-digit", month: "short" })}</time>
+                    </button>
+                  ))}
+                </div>
+                {selectedQuote && (
+                  <article className="message-detail">
+                    <header>
+                      <div><small>TEKLİF TALEBİ</small><h3>{selectedQuote.name}</h3></div>
+                      <span className={`status-${selectedQuote.status}`}>{quoteStatusLabels[selectedQuote.status]}</span>
+                    </header>
+                    <div className="message-meta">
+                      <div><small>Telefon</small><a href={`tel:${selectedQuote.phone}`}>{selectedQuote.phone}</a></div>
+                      <div><small>E-posta</small>{selectedQuote.email ? <a href={`mailto:${selectedQuote.email}`}>{selectedQuote.email}</a> : <span>Belirtilmedi</span>}</div>
+                      <div><small>Proje Türü</small><b>{selectedQuote.projectType}</b></div>
+                      <div><small>Konum</small><span>{selectedQuote.location || "Belirtilmedi"}</span></div>
+                    </div>
+                    <div className="message-note">
+                      <small>PROJE NOTU</small>
+                      <p>{selectedQuote.note || "Müşteri proje notu bırakmadı."}</p>
+                    </div>
+                    <footer>
+                      <a className="whatsapp-reply" target="_blank" href={`https://wa.me/${selectedQuote.phone.replace(/\D/g, "").replace(/^0/, "90")}?text=${encodeURIComponent(`Merhaba ${selectedQuote.name}, ASİL Alüminyum teklif talebiniz hakkında iletişime geçiyoruz.`)}`}>WhatsApp ile Yanıtla ↗</a>
+                      {selectedQuote.status !== "contacted" && selectedQuote.status !== "closed" && <button type="button" onClick={() => setQuoteStatus(selectedQuote.id, "contacted")}>İletişime Geçildi</button>}
+                      {selectedQuote.status !== "closed" && <button type="button" onClick={() => setQuoteStatus(selectedQuote.id, "closed")}>Tamamlandı</button>}
+                      <button type="button" className="delete-message" onClick={() => removeQuote(selectedQuote.id)}>Sil</button>
+                    </footer>
+                  </article>
+                )}
+              </div>
+            )}
           </section>
 
           <section className={`admin-card admin-view ${activeView === "content" ? "is-active" : ""}`} id="icerik">

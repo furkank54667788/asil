@@ -8,6 +8,13 @@
       "when": 1785261354083,
       "tag": "0000_fuzzy_proteus",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1785265006898,
+      "tag": "0001_magenta_klaw",
+      "breakpoints": true
     }
   ]
 }

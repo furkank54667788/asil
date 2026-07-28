@@ -190,6 +190,8 @@ form select option { background:#151515; }
 form textarea { min-height:78px; resize:vertical; }
 form label:nth-of-type(4), form button, form > small { grid-column:1/-1; }
 form > small { color:#74716b; line-height:1.5; }
+form button:disabled { cursor:wait; opacity:.72; }
+form > small.quote-error { color:#f08b78; }
 footer { padding:55px 7vw 30px; border-top:1px solid #ffffff1a; background:#090a0bec; backdrop-filter:blur(7px); display:grid; grid-template-columns:1fr 1fr; gap:35px; align-items:center; color:#8f8b84; }
 .footer-brand { width:max-content; }
 .footer-brand .brand-logo { width:124px; height:124px; }

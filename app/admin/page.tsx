@@ -46,6 +46,14 @@ type QuoteRequest = {
   updatedAt: string;
 };
 
+type DatabaseTable = "site_settings" | "project_groups" | "project_images" | "quote_requests";
+type DatabaseRecord = Record<string, unknown> & { id: string };
+type DatabaseSnapshot = {
+  stats: { settings: number; projects: number; images: number; quotes: number };
+  tables: Record<DatabaseTable, DatabaseRecord[]>;
+  generatedAt: string;
+};
+
 const quoteStatusLabels: Record<QuoteStatus, string> = {
   new: "Yeni",
   read: "Okundu",
@@ -57,7 +65,7 @@ export default function AdminPage() {
   const [authStatus, setAuthStatus] = useState<"checking" | "authenticated" | "anonymous">("checking");
   const [loginError, setLoginError] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
-  const [activeView, setActiveView] = useState<"overview" | "quotes" | "content" | "sections" | "gallery" | "contact">("overview");
+  const [activeView, setActiveView] = useState<"overview" | "quotes" | "content" | "sections" | "gallery" | "contact" | "database">("overview");
   const [settings, setSettings] = useState<SiteSettings>(defaultSettings);
   const [saved, setSaved] = useState(false);
   const [projects, setProjects] = useState<ProjectGroup[]>(defaultAdminProjects);
@@ -66,6 +74,11 @@ export default function AdminPage() {
   const [quoteFilter, setQuoteFilter] = useState<"all" | QuoteStatus>("all");
   const [selectedQuoteId, setSelectedQuoteId] = useState<string | null>(null);
   const [quotesLoading, setQuotesLoading] = useState(true);
+  const [database, setDatabase] = useState<DatabaseSnapshot | null>(null);
+  const [databaseLoading, setDatabaseLoading] = useState(false);
+  const [databaseError, setDatabaseError] = useState("");
+  const [databaseTable, setDatabaseTable] = useState<DatabaseTable>("project_groups");
+  const [databaseSearch, setDatabaseSearch] = useState("");
 
   useEffect(() => {
     fetch("/api/admin-auth", { cache: "no-store" })
@@ -83,6 +96,68 @@ export default function AdminPage() {
       .then((data) => setQuotes(data.requests ?? []))
       .finally(() => setQuotesLoading(false));
   }, [authStatus]);
+
+  async function loadDatabase() {
+    setDatabaseLoading(true);
+    setDatabaseError("");
+    const response = await fetch("/api/database", { cache: "no-store" });
+    const data = await response.json().catch(() => ({}));
+    setDatabaseLoading(false);
+    if (!response.ok) {
+      setDatabaseError(data.error || "Veritabanı okunamadı.");
+      return;
+    }
+    setDatabase(data);
+  }
+
+  async function seedDatabaseFromSite() {
+    if (!projects.length) return;
+    setDatabaseLoading(true);
+    setDatabaseError("");
+    try {
+      await saveProjectGroups(projects);
+      await loadDatabase();
+    } catch {
+      setDatabaseLoading(false);
+      setDatabaseError("Mevcut site verileri veritabanına aktarılamadı.");
+    }
+  }
+
+  useEffect(() => {
+    if (authStatus === "authenticated" && activeView === "database") loadDatabase();
+  }, [activeView, authStatus]);
+
+  async function updateDatabaseRecord(table: DatabaseTable, record: DatabaseRecord) {
+    const response = await fetch("/api/database", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ table, ...record }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return setDatabaseError(data.error || "Kayıt güncellenemedi.");
+    await loadDatabase();
+    if (table === "quote_requests") {
+      setQuotes((current) => current.map((quote) => quote.id === record.id ? { ...quote, status: record.status as QuoteStatus } : quote));
+    }
+  }
+
+  async function removeDatabaseRecord(table: DatabaseTable, id: string) {
+    if (!window.confirm("Bu veritabanı kaydı kalıcı olarak silinsin mi?")) return;
+    const response = await fetch(`/api/database?table=${table}&id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return setDatabaseError(data.error || "Kayıt silinemedi.");
+    await loadDatabase();
+  }
+
+  function editDatabaseRecord(table: DatabaseTable, id: string, patch: Partial<DatabaseRecord>) {
+    setDatabase((current) => current ? {
+      ...current,
+      tables: {
+        ...current.tables,
+        [table]: current.tables[table].map((record) => record.id === id ? { ...record, ...patch } : record),
+      },
+    } : current);
+  }
 
   const unreadQuotes = quotes.filter((quote) => quote.status === "new").length;
   const filteredQuotes = quoteFilter === "all" ? quotes : quotes.filter((quote) => quote.status === quoteFilter);
@@ -265,6 +340,7 @@ export default function AdminPage() {
           <button type="button" className={activeView === "sections" ? "active" : ""} onClick={() => setActiveView("sections")}>Bölüm Yönetimi</button>
           <button type="button" className={activeView === "gallery" ? "active" : ""} onClick={() => setActiveView("gallery")}>Proje Galerisi</button>
           <button type="button" className={activeView === "contact" ? "active" : ""} onClick={() => setActiveView("contact")}>İletişim</button>
+          <button type="button" className={activeView === "database" ? "active" : ""} onClick={() => setActiveView("database")}>Veritabanı Merkezi</button>
         </nav>
         <div className="admin-help">
           <b>İpucu</b>
@@ -285,6 +361,7 @@ export default function AdminPage() {
               sections: "Bölüm Yönetimi",
               gallery: "Proje Galerisi",
               contact: "İletişim Ayarları",
+              database: "Veritabanı Merkezi",
             }[activeView]}</h1>
           </div>
           <span><i /> Yerel panel aktif</span>
@@ -524,6 +601,130 @@ export default function AdminPage() {
             >
               {projectSaved ? "Galeri Kaydedildi ✓" : "Galeri Düzenini Kaydet"}
             </button>
+          </section>
+
+          <section className={`database-admin admin-view ${activeView === "database" ? "is-active" : ""}`} id="veritabani">
+            <div className="database-hero">
+              <div>
+                <small>ASİL ÖZEL YÖNETİM ALANI</small>
+                <h2>Verileriniz tek merkezde, kontrol sizde.</h2>
+                <p>Projeleri, fotoğrafları ve teklif taleplerini güvenli admin oturumunuzdan yönetin.</p>
+              </div>
+              <div className="database-secure">
+                <i />
+                <span><b>Özel erişim</b>Oturum korumalı panel</span>
+              </div>
+            </div>
+
+            <div className="database-stats">
+              {([
+                ["project_groups", "Proje Grupları", database?.stats.projects ?? 0],
+                ["project_images", "Proje Fotoğrafları", database?.stats.images ?? 0],
+                ["quote_requests", "Teklif Talepleri", database?.stats.quotes ?? 0],
+                ["site_settings", "Site Ayarları", database?.stats.settings ?? 0],
+              ] as const).map(([table, label, value]) => (
+                <button type="button" key={table} className={databaseTable === table ? "active" : ""} onClick={() => { setDatabaseTable(table); setDatabaseSearch(""); }}>
+                  <small>{label}</small>
+                  <strong>{value}</strong>
+                  <span>Yönet →</span>
+                </button>
+              ))}
+            </div>
+
+            {database && database.stats.projects === 0 && projects.length > 0 && (
+              <div className="database-onboarding">
+                <div>
+                  <small>BAŞLANGIÇ SENKRONİZASYONU</small>
+                  <h3>Mevcut site içeriğini veritabanına bağlayın.</h3>
+                  <p>{projects.length} proje grubu ve {projects.reduce((total, group) => total + group.images.length, 0)} fotoğraf güvenli biçimde veritabanına aktarılmaya hazır.</p>
+                </div>
+                <button type="button" onClick={seedDatabaseFromSite} disabled={databaseLoading}>
+                  {databaseLoading ? "Aktarılıyor..." : "Site Verilerini Aktar"}
+                </button>
+              </div>
+            )}
+
+            <div className="database-workspace">
+              <header className="database-toolbar">
+                <div>
+                  <small>AKTİF TABLO</small>
+                  <h3>{{
+                    project_groups: "Proje Grupları",
+                    project_images: "Proje Fotoğrafları",
+                    quote_requests: "Teklif Talepleri",
+                    site_settings: "Site Ayarları",
+                  }[databaseTable]}</h3>
+                </div>
+                <label>
+                  <span>⌕</span>
+                  <input value={databaseSearch} onChange={(event) => setDatabaseSearch(event.target.value)} placeholder="Kayıtlarda ara..." />
+                </label>
+                <button type="button" onClick={loadDatabase} disabled={databaseLoading}>{databaseLoading ? "Yükleniyor..." : "Yenile"}</button>
+                <a href="/api/database?export=1" download>JSON Yedek Al</a>
+              </header>
+
+              {databaseError && <p className="database-error" role="alert">{databaseError}</p>}
+              {!database && databaseLoading ? (
+                <div className="database-empty">Veritabanı hazırlanıyor...</div>
+              ) : (
+                <div className="database-records">
+                  {(database?.tables[databaseTable] ?? [])
+                    .filter((record) => JSON.stringify(record).toLocaleLowerCase("tr-TR").includes(databaseSearch.toLocaleLowerCase("tr-TR")))
+                    .map((record) => (
+                      <article className="database-record" key={record.id}>
+                        <div className="database-record-id">
+                          {databaseTable === "project_images" && record.src ? <img src={String(record.src)} alt="" /> : <span>{databaseTable === "quote_requests" ? "T" : databaseTable === "project_groups" ? "P" : databaseTable === "site_settings" ? "A" : "F"}</span>}
+                          <div><small>KAYIT KİMLİĞİ</small><b>{record.id}</b></div>
+                        </div>
+
+                        {databaseTable === "project_groups" && (
+                          <div className="database-fields">
+                            <label>Proje adı<input value={String(record.title ?? "")} onChange={(event) => editDatabaseRecord(databaseTable, record.id, { title: event.target.value })} /></label>
+                            <label>Açıklama<input value={String(record.subtitle ?? "")} onChange={(event) => editDatabaseRecord(databaseTable, record.id, { subtitle: event.target.value })} /></label>
+                          </div>
+                        )}
+
+                        {databaseTable === "project_images" && (
+                          <div className="database-fields">
+                            <label>Fotoğraf açıklaması<input value={String(record.alt ?? "")} onChange={(event) => editDatabaseRecord(databaseTable, record.id, { alt: event.target.value })} /></label>
+                            <div className="database-readonly"><small>Proje grubu</small><b>{String(record.groupId ?? "-")}</b></div>
+                          </div>
+                        )}
+
+                        {databaseTable === "quote_requests" && (
+                          <div className="database-fields database-quote-fields">
+                            <div className="database-readonly"><small>Müşteri</small><b>{String(record.name ?? "-")}</b><span>{String(record.phone ?? "")}</span></div>
+                            <div className="database-readonly"><small>Proje türü</small><b>{String(record.projectType ?? "-")}</b><span>{String(record.location ?? "")}</span></div>
+                            <label>Durum
+                              <select value={String(record.status ?? "new")} onChange={(event) => editDatabaseRecord(databaseTable, record.id, { status: event.target.value })}>
+                                <option value="new">Yeni</option>
+                                <option value="read">Okundu</option>
+                                <option value="contacted">İletişime Geçildi</option>
+                                <option value="closed">Tamamlandı</option>
+                              </select>
+                            </label>
+                          </div>
+                        )}
+
+                        {databaseTable === "site_settings" && (
+                          <div className="database-fields">
+                            <div className="database-readonly"><small>Ayar anahtarı</small><b>{String(record.key ?? record.id)}</b></div>
+                            <button className="database-route-button" type="button" onClick={() => setActiveView("content")}>İçerik ekranında düzenle →</button>
+                          </div>
+                        )}
+
+                        {databaseTable !== "site_settings" && (
+                          <div className="database-record-actions">
+                            <button type="button" onClick={() => updateDatabaseRecord(databaseTable, record)}>Kaydet</button>
+                            <button type="button" className="danger" onClick={() => removeDatabaseRecord(databaseTable, record.id)}>Sil</button>
+                          </div>
+                        )}
+                      </article>
+                    ))}
+                  {(database?.tables[databaseTable] ?? []).length === 0 && <div className="database-empty">Bu tabloda henüz kayıt bulunmuyor.</div>}
+                </div>
+              )}
+            </div>
           </section>
 
           <div className={`admin-actions ${activeView === "content" || activeView === "sections" || activeView === "contact" ? "is-active" : ""}`}>

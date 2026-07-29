@@ -124,6 +124,63 @@ const defaultProjectGroups: ProjectGroup[] = [
   },
 ];
 
+const projectWorkDescriptions: Record<string, string> = {
+  remley:
+    "Cephe alt konstrüksiyonu, ısı yalıtımı, kompozit panel kaplama ve alüminyum doğrama uygulamaları gerçekleştirildi.",
+  "modern-kompozit":
+    "Antrasit ve metalik kompozit panel kaplama, cam cephe, alüminyum doğrama ve giriş sundurması uygulandı.",
+  "sevimli-plaza":
+    "Giydirme cephe, alüminyum doğrama, dekoratif düşey profiller ve mimari cephe aydınlatması projelendirildi.",
+  "marine-craft":
+    "Kompozit panel kaplama, alüminyum cam doğrama ve kurumsal cephe çerçeveleri uygulandı.",
+};
+
+const projectDetails: Record<string, {
+  type: string;
+  status: string;
+  location: string;
+  services: string[];
+}> = {
+  remley: {
+    type: "Ticari Yapı",
+    status: "Tamamlandı",
+    location: "Sakarya",
+    services: ["Alt Konstrüksiyon", "Isı Yalıtımı", "Kompozit Cephe", "Alüminyum Doğrama"],
+  },
+  "modern-kompozit": {
+    type: "Ofis Yapısı",
+    status: "Tamamlandı",
+    location: "Sakarya",
+    services: ["Kompozit Panel", "Cam Cephe", "Alüminyum Doğrama", "Giriş Sundurması"],
+  },
+  "sevimli-plaza": {
+    type: "Plaza",
+    status: "Projelendirildi",
+    location: "Sakarya",
+    services: ["Giydirme Cephe", "Dekoratif Profiller", "Cam Sistemleri", "Cephe Aydınlatması"],
+  },
+  "marine-craft": {
+    type: "Endüstriyel Yapı",
+    status: "Tamamlandı",
+    location: "Sakarya",
+    services: ["Kompozit Cephe", "Cam Doğrama", "Kurumsal Cephe", "Alüminyum Sistem"],
+  },
+};
+
+function getProjectWorkDescription(group: ProjectGroup) {
+  return projectWorkDescriptions[group.id]
+    ?? `${group.title} için projeye özel alüminyum doğrama, cam ve cephe kaplama çözümleri uygulandı.`;
+}
+
+function getProjectDetails(group: ProjectGroup) {
+  return projectDetails[group.id] ?? {
+    type: "Özel Proje",
+    status: "Tamamlandı",
+    location: "Sakarya",
+    services: ["Alüminyum Doğrama", "Cam Sistemleri", "Cephe Kaplama"],
+  };
+}
+
 function AnimatedNumber({ value, suffix = "" }: { value: number; suffix?: string }) {
   const [display, setDisplay] = useState(0);
   const numberRef = useRef<HTMLSpanElement>(null);
@@ -261,10 +318,35 @@ export default function Home() {
 
   return (
     <main>
-      <video className="site-background-video" autoPlay muted loop playsInline preload="metadata" poster="/project-finished-angle.jpeg" aria-hidden="true">
+      <video
+        className="site-background-video"
+        autoPlay
+        muted
+        playsInline
+        preload="metadata"
+        poster="/project-finished-angle.jpeg"
+        aria-hidden="true"
+        onLoadedMetadata={(event) => {
+          event.currentTarget.currentTime = Math.min(2.5, event.currentTarget.duration / 4);
+        }}
+        onTimeUpdate={(event) => {
+          const video = event.currentTarget;
+          const visibleStart = Math.min(2.5, video.duration / 4);
+          const visibleEnd = Math.max(visibleStart + 1, video.duration - 2.5);
+          if (video.currentTime >= visibleEnd) {
+            video.currentTime = visibleStart;
+            void video.play();
+          }
+        }}
+        onEnded={(event) => {
+          event.currentTarget.currentTime = Math.min(2.5, event.currentTarget.duration / 4);
+          void event.currentTarget.play();
+        }}
+      >
         <source src="/asil-tanitim.mp4" type="video/mp4" />
       </video>
       <div className="site-background-shade" aria-hidden="true" />
+      <img className="site-background-logo" src="/asil-logo-transparent.png" alt="" aria-hidden="true" />
       <header className="nav">
         <a className="brand" href="#anasayfa" aria-label="ASİL Alüminyum ana sayfa">
           <img className="brand-logo" src="/asil-logo.png" alt="ASİL Alüminyum Cephe Sistemleri" />
@@ -418,8 +500,12 @@ export default function Home() {
                 <span className="project-view" aria-hidden="true">Galeriyi Aç <b>↗</b></span>
               </button>
               <figcaption>
-                <span><small>ASİL ALÜMİNYUM</small><b>{group.title}</b>{group.subtitle}</span>
-                <i>İncele <b>↗</b></i>
+                <span>
+                  <small>ASİL ALÜMİNYUM</small>
+                  <b>{group.title}</b>
+                  <em>{group.subtitle}</em>
+                </span>
+                <i>Projeyi İncele <b>↗</b></i>
               </figcaption>
             </figure>
           ))}
@@ -434,16 +520,56 @@ export default function Home() {
             const length = projectGroups[selectedProject.group].images.length;
             setSelectedProject({ ...selectedProject, image: (selectedProject.image + length - 1) % length });
           }} aria-label="Önceki fotoğraf">‹</button>
-          <figure onClick={(event) => event.stopPropagation()}>
-            <img
-              src={projectGroups[selectedProject.group].images[selectedProject.image][0]}
-              alt={projectGroups[selectedProject.group].images[selectedProject.image][1]}
-            />
-            <figcaption>
-              <span>{String(selectedProject.image + 1).padStart(2, "0")} / {String(projectGroups[selectedProject.group].images.length).padStart(2, "0")}</span>
-              {projectGroups[selectedProject.group].images[selectedProject.image][1]}
-            </figcaption>
-          </figure>
+          <div className="project-detail-modal" onClick={(event) => event.stopPropagation()}>
+            <div className="project-detail-gallery">
+              <img
+                className="project-detail-image"
+                src={projectGroups[selectedProject.group].images[selectedProject.image][0]}
+                alt={projectGroups[selectedProject.group].images[selectedProject.image][1]}
+              />
+              <div className="project-detail-counter">
+                {String(selectedProject.image + 1).padStart(2, "0")}
+                <span>/</span>
+                {String(projectGroups[selectedProject.group].images.length).padStart(2, "0")}
+              </div>
+              <div className="project-thumbnails" aria-label="Proje fotoğrafları">
+                {projectGroups[selectedProject.group].images.map((image, imageIndex) => (
+                  <button
+                    key={`${image[0]}-${imageIndex}`}
+                    className={imageIndex === selectedProject.image ? "active" : ""}
+                    onClick={() => setSelectedProject({ ...selectedProject, image: imageIndex })}
+                    aria-label={`${imageIndex + 1}. fotoğrafı göster`}
+                  >
+                    <img src={image[0]} alt="" />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <aside className="project-detail-info">
+              <p className="project-detail-kicker">ASİL ALÜMİNYUM / REFERANS</p>
+              <h3>{projectGroups[selectedProject.group].title}</h3>
+              <p className="project-detail-subtitle">{projectGroups[selectedProject.group].subtitle}</p>
+              <div className="project-detail-meta">
+                <span><small>Proje Türü</small><b>{getProjectDetails(projectGroups[selectedProject.group]).type}</b></span>
+                <span><small>Durum</small><b>{getProjectDetails(projectGroups[selectedProject.group]).status}</b></span>
+                <span><small>Konum</small><b>{getProjectDetails(projectGroups[selectedProject.group]).location}</b></span>
+              </div>
+              <div className="project-detail-work">
+                <small>YAPILAN UYGULAMALAR</small>
+                <div>
+                  {getProjectDetails(projectGroups[selectedProject.group]).services.map((service) => (
+                    <span key={service}>{service}</span>
+                  ))}
+                </div>
+              </div>
+              <p className="project-detail-description">
+                {getProjectWorkDescription(projectGroups[selectedProject.group])}
+              </p>
+              <a href="#teklif" onClick={() => setSelectedProject(null)}>
+                Benzer Proje İçin Teklif Al <b>↗</b>
+              </a>
+            </aside>
+          </div>
           <button className="lightbox-arrow next" onClick={(event) => {
             event.stopPropagation();
             const length = projectGroups[selectedProject.group].images.length;
